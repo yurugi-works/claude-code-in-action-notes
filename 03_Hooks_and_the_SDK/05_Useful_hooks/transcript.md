@@ -1,0 +1,97 @@
+# 05. Useful hooks! - Transcript
+
+**1. 導入: 実用的なHookの紹介 (Introduction)**
+> In this video, I'd like to show you some really useful hooks that you might want to use on your own projects. These hooks are intended to address some common weak points in Claude code.
+>
+> (この動画では、皆さんのプロジェクトで使いたくなるような、本当に便利なHooksをいくつか紹介したいと思います。これらのHooksは、Claude Codeの一般的な弱点のいくつかに対処することを目的としています。)
+
+**2. 課題: 変更時の型エラー (The Problem: Type Errors)**
+> To help you understand how the first one works, let me give you a quick demonstration of a problem that Claude code sometimes runs into, especially on larger projects. So inside the `src` directory, I'm going to find `schema.ts`. Inside of here, there's just one single function called `createSchema`. This function is called from the `main.ts` file, specifically right here. Now I'm going to go back to the `schema.ts` file, and I'm going to update the function definition.
+>
+> (最初のHookがどのように機能するかを理解してもらうために、Claude Codeが特に大規模なプロジェクトで時々直面する問題について、簡単なデモンストレーションをお見せします。`src` ディレクトリの中に `schema.ts` があります。この中には `createSchema` という関数が1つだけあります。この関数は `main.ts` ファイル、具体的にはここから呼び出されています。では `schema.ts` ファイルに戻って、関数の定義を更新してみます。)
+
+> I'm going to say that if you ever want to call this function, you must also pass in a verbose argument that must be of type Boolean. Now, as soon as I add in this change, if I go back over to the `main.ts` file, I'm going to get a type error because I just updated the definition of this function, but I have not actually added in a value for verbose. So the error right here says specifically "Argument for verbose was not provided."
+>
+> (この関数を呼び出す場合は、Boolean型の `verbose` 引数も渡す必要があるようにします。この変更を加えた直後に `main.ts` ファイルに戻ると、関数の定義を更新したのに `verbose` の値を追加していないため、型エラーが発生します。ここのエラーには具体的に「verboseの引数が提供されていません」と出ています。)
+
+> Now, I'm going to undo that change very quickly. I'm going to close the `main.ts` file. I'm then going to open up Claude Code and ask it to make the exact same change. Now, if I run this, Claude Code is going to have absolutely no issue making this edit whatsoever. But it's going to update this file. And then unfortunately, after making that change, so there's the new `verbose: true` right there. Unfortunately, Claude won't go around the project and try to find where that function is actually called and try to update any of the different call sites. So if I now open up `main.ts`, we'll see that we do in fact have an error over here. And Claude didn't really catch this, unfortunately.
+>
+> (では、一旦その変更を元に戻します。`main.ts` ファイルを閉じて、Claude Codeを開き、全く同じ変更を行うように依頼してみます。これを実行すると、Claude Codeはこの編集自体は何の問題もなく行います。ファイルは更新されます。しかし残念ながら、その変更（新しい `verbose: true` の追加など）を行った後、Claudeはプロジェクト内を巡回してその関数が実際に呼び出されている場所を探し、呼び出し元を更新しようとはしません。そのため、今 `main.ts` を開いてみると、実際にエラーが発生していることがわかります。残念ながらClaudeはこれをキャッチできませんでした。)
+
+**3. 解決策: TypeScript型チェックHook (The Solution: TSC Hook)**
+> The first hook that I want to show you will fix this solution super easily. In case you're not familiar with TypeScript, that's totally fine. If I close out of Claude Code and run the command `tsc --noEmit`, it's going to run a type check on my entire project. In this type check, we can see that the error is very evident right here. It's complaining about our call to `createSchema` from the `main.ts` file.
+>
+> (紹介したい最初のHookは、この問題を非常に簡単に解決します。TypeScriptに詳しくなくても全く問題ありません。Claude Codeを終了して `tsc --noEmit` コマンドを実行すると、プロジェクト全体の型チェックが実行されます。この型チェックで、エラーがここで明らかになります。`main.ts` ファイルからの `createSchema` の呼び出しについて警告が出ています。)
+
+> So my idea for a hook is really simple. I think that any time that we edit a TypeScript file, we should run the TypeScript type checker and see if there are any distinct errors. If there are, we should attempt to feed these errors back into Claude immediately inside of a post-tool use hook, and hopefully this will give Claude a signal and tell it that there is a type error that it just introduced that it probably needs to go and fix somewhere else inside of our project.
+>
+> (Hookのアイデアは非常にシンプルです。TypeScriptファイルを編集するたびにTypeScriptの型チェッカーを実行し、明確なエラーがあるかどうかを確認すべきだと思います。もしエラーがあれば、`post-tool use hook` 内ですぐにそれをClaudeにフィードバックします。そうすれば、Claudeに「今導入した変更で型エラーが発生したから、プロジェクト内の別の場所を修正する必要があるようだ」というシグナルを送れるはずです。)
+
+**4. TSC Hookの実装とデモ (Implementing and Demoing the TSC Hook)**
+> Now, I already put this hook together for us, fortunately, just to save us a little bit of time inside the `hooks/TSC.js` file. Inside this file, I've got a bunch of logic put together to run the TypeScript type checker, take any errors that are found, and pass them back into Claude. At present, I disabled this hook just so I could give you that demonstration you just saw. I disabled it by adding `process.exit(0)` right there. I'm going to delete that, and now this hook should be working A-OK.
+>
+> (時間の節約のために、幸いにもこのHookを `hooks/TSC.js` ファイルに既に用意しておきました。このファイルには、TypeScript型チェッカーを実行し、見つかったエラーを取得してClaudeに返すロジックがまとめられています。先ほどのデモをお見せするために、現在は `process.exit(0)` を追加してこのHookを無効化していました。それを削除すれば、このHookは正常に動作するはずです。)
+
+> So if I now go back to the `schema.ts` file, remove that verbose flag, restart Claude Code, and ask it to make the same change once again, it will make the change. Then, hopefully, this time it will immediately get that feedback from the TypeScript type checker saying, "Hey, you've got an error somewhere else in the project that you just introduced." And hopefully, Claude will go and fix it. So we can see right here, there's the edit that was made. We got some edit operation feedback from the hook that we put together. It found an issue inside one of our different files, and Claude is now saying, "Okay, I understand I introduced an error. I need to fix the call to `createSchema`."
+>
+> (では `schema.ts` ファイルに戻って `verbose` フラグを削除し、Claude Codeを再起動して、もう一度同じ変更を依頼してみます。変更が行われます。そして今回は、TypeScript型チェッカーから即座に「おい、今導入した変更のせいでプロジェクトの別の場所でエラーが出てるぞ」というフィードバックが得られるはずです。そしてClaudeがそれを修正してくれることを期待しましょう。ここを見てください、編集が行われました。作成したHookから編集操作のフィードバックが得られました。別のファイルで問題が見つかり、Claudeは「なるほど、エラーを作ってしまったと理解しました。`createSchema` の呼び出しを修正する必要があります」と言っています。)
+
+> It found the issue inside `main.ts`. The next update it makes is going to attempt to go into that file and update that function call to add in the missing argument. This is a hook that you might want to try implementing in your own personal projects. Even though this hook was implemented specifically for TypeScript, it still works for any other kind of typed language where you can run a type checker very easily. Even if you're using an untyped language, you might implement the same idea of functionality using tests instead of running a type checker. Every time an edit is made, you could run your tests to make sure that the edit is okay.
+>
+> (`main.ts` 内で問題を見つけました。次の更新では、そのファイルに入って関数呼び出しを更新し、不足している引数を追加しようとします。これは、個人のプロジェクトでも実装してみる価値のあるHookです。これはTypeScript用に実装されましたが、簡単に型チェッカーを実行できる他の型付き言語でも同様に機能します。型のない言語を使っている場合でも、型チェッカーの代わりにテストを使って同じような機能を実装できるかもしれません。編集が行われるたびにテストを実行し、編集内容に問題がないか確認することができます。)
+
+**5. 課題: コードの重複 (The Problem: Code Duplication)**
+> Now, the next hook that I would like to show you is a little bit more challenging to explain. But once you get the idea behind it, I think that you will definitely find this next one really helpful, particularly in larger projects. To help you understand this other hook, I want to give you a little bit of background on this project. Inside the `src/queries` directory, there are many different files. Each of these files contains multiple SQL queries written inside different functions. Inside the `orderQueries.ts` file in particular, I want to point out that there is a function called `getPendingOrders`. This query goes through a database that contains some e-commerce related data. In theory, it's going to find all the different orders that have been created that are in a pending state. So just keep that function in mind for a moment.
+>
+> (次に紹介したいHookは、説明するのが少し難しいです。しかし、一度その背景にある考え方を理解すれば、特に大規模なプロジェクトにおいて、間違いなく役立つと感じてもらえると思います。このHookを理解してもらうために、このプロジェクトの背景を少し説明します。`src/queries` ディレクトリの中に、多くのファイルがあります。それぞれのファイルには、異なる関数内に記述された複数のSQLクエリが含まれています。特に `orderQueries.ts` ファイルの中に、`getPendingOrders` という関数があることに注目してください。このクエリは、Eコマース関連のデータを含むデータベースを検索します。理論的には、作成された注文のうち保留状態にあるものを全て見つけるものです。とりあえず、この関数のことだけ覚えておいてください。)
+
+> OK, so I'm going to show you a couple of good diagrams really quickly to help you understand a common problem that starts to arise inside of larger projects. So in this diagram, I've got my list of different query files on the left-hand side. And as we saw, each of those different query files contains many different queries. Inside of that order queries file in particular is the `getPendingOrders` function. So we've already got a query put together that will attempt to find some different pending orders.
+>
+> (では、大規模プロジェクトで発生しがちな一般的な問題を理解してもらうために、いくつかの図を簡単にお見せします。この図では、左側にクエリファイルのリストがあります。先ほど見たように、それぞれのファイルには多くのクエリが含まれています。特にオーダー関連クエリファイルの中には `getPendingOrders` 関数があります。つまり、保留中の注文を見つけるクエリは既に用意されているわけです。)
+
+> Now, if I go to Claude and ask it to update the `main.ts` file to print out all the different orders that have been in a pending state for longer than three days, in a perfect world, Claude would find the `orderQueries.ts` file, it would find that existing query, and it would make use of it, as opposed to writing out a brand new query. That's what we want, and we'll see that if we make use of Claude right now and ask it to do exactly that. We're going to get exactly the result we want, so I'm going to ask Claude in the `main.ts` file to print out orders that have been pending.
+>
+> (ここでClaudeに行き、「3日以上保留状態にある全ての注文を出力するように `main.ts` を更新して」と頼んだとします。理想的な世界では、Claudeは `orderQueries.ts` ファイルを見つけ、既存のクエリを見つけ、新しいクエリを書くのではなくそれを利用するはずです。それが私たちの望みですし、今Claudeにそれを頼めば、まさにその通りの結果が得られるでしょう。実際に頼んでみます。)
+
+> Now, to Claude's credit, it is going to take a look at the different query files that exist. It's going to find the `orderQueries.ts` file, and then inside there, it's going to recognize that there is already a query called `getPendingOrders`. It's going to attempt to use that function as opposed to creating a new query. We didn't want a new query; we wanted Claude to use the existing function. So when we gave Claude a very focused and directed task, it was able to understand that it probably shouldn't write a new query. It should at least take a look at some of the ones that already exist, and that was definitely good.
+>
+> (Claudeの名誉のために言っておくと、Claudeは存在するクエリファイルを確認しに行きます。そして `orderQueries.ts` ファイルを見つけ、その中に `getPendingOrders` というクエリが既にあることを認識します。そして新しいクエリを作るのではなく、その関数を使おうとします。新しいクエリは望んでいませんでした。既存の関数を使ってほしかったのです。つまり、非常に焦点を絞った具体的なタスクを与えた場合、Claudeは新しいクエリを書くべきではなく、少なくとも既存のものを確認すべきだと理解できました。これは間違いなく良いことです。)
+
+> Now I'm going to give Claude a little bit of a curveball. I'm going to purposefully make this task a little bit more difficult. First, I'm going to run `/clear` to clear out all the context that we've gained. Then I'd like you to take a look at the `task.md` file. Inside this file, I put together a prompt that is still going to ask Claude to find orders that have been pending for a while, but I've also wrapped it up in a larger project. I'm asking Claude to write out a Slack integration that's going to message a specific channel once a day with all the different orders that have been pending for too long.
+>
+> (では、Claudeに少し変化球を投げてみます。意図的にタスクを少し難しくします。まず `/clear` を実行してコンテキストをクリアします。次に `task.md` ファイルを見てください。ここには、依然として「保留中の注文を見つける」ことを求めるプロンプトを用意しましたが、それをより大きなプロジェクトで包み込みました。「保留期間が長すぎる全ての注文を1日1回特定のSlackチャンネルに通知する連携機能を書いて」と頼むのです。)
+
+> So in this scenario, we still want to find orders that have been pending for too long, but now I've wrapped it inside this larger task. And if I take this task and then feed it into Claude again after doing that `/clear` operation, we're going to see that this time around, unfortunately, it's not going to stay quite as focused, and it's going to end up trying to write out a brand new `getPendingOrdersQuery`, which is again, not what we want, because that would be duplicating code throughout our project. If I let this run for a bit, I will eventually see that yes, it does in fact make a brand new query called `getOrdersPendingTooLong`. So this is an example of where Claude kind of lost focus and decided to write a brand new query as opposed to reusing an existing one.
+>
+> (このシナリオでも、保留期間が長い注文を見つけたいのは同じですが、より大きなタスクの一部になっています。このタスクをClaudeに与えると、残念ながら今回はそれほど集中力が続かず、結局全く新しい `getPendingOrdersQuery` を書こうとしてしまうのがわかるでしょう。これはプロジェクト内でコードの重複になるため、私たちが望むものではありません。少し実行させると、実際に `getOrdersPendingTooLong` という新しいクエリを作ってしまうことがわかります。これが、Claudeが少し集中力を欠き、既存のものを再利用するのではなく新しいクエリを書く判断をしてしまった例です。)
+
+> Again, we've got some duplicate code here, which is probably not what we want. In addition, it didn't only create the new query, it also created a brand new file, which is also probably something we don't want. We'd probably want this order-related query to be added to the order queries file.
+>
+> (重複コードができてしまいました。さらに、新しいクエリを作っただけでなく新しいファイルまで作ってしまいました。これも望ましくありません。注文関連のクエリなら、オーダー関連クエリファイルに追加してほしいはずです。)
+
+**6. 解決策: 重複防止Hook (The Solution: Duplication Prevention Hook)**
+> So now that we understand the issue here, let me show you how we could fix this potentially by making use of a hook. Alright, so whenever Claude attempts to write, edit, or use the multi-edit tool to modify something inside the `queries` directory specifically, I'm going to run the following hook. First, inside this hook, I'm going to launch a brand new separate copy of Claude Code. Then, I'm going to ask this new copy to take a look at the change that was just made and take a look at some of existing code inside the `queries` directory to see if a similar query is already inside there.
+>
+> (問題点がわかったところで、Hookを使ってこれをどう解決できるかお見せしましょう。`queries` ディレクトリ内の何かを変更するためにClaudeが `write`, `edit`, `multi-edit` ツールを使おうとした時、以下のHookを実行します。まずこのHookの中で、完全に別の新しいClaude Codeのコピーを起動します。そして、この新しいコピーに対して、「今行われた変更と、`queries` ディレクトリ内の既存コードを見て、似たようなクエリが既に存在しないか確認して」と依頼します。)
+
+> If there is an existing query, then I'm going to take that feedback and send it back to the original copy of Claude. I'll then ask Claude to decide whether to fix the situation by removing the added query and making use of the one that already exists. So this is going to allow us to make sure that the `queries` folder generally stays clean and doesn't have a bunch of duplicate code inside of it.
+>
+> (もし既存のクエリがあれば、そのフィードバックを元のClaudeに送り返します。そしてClaudeに、追加されたクエリを削除し、既に存在するものを利用することで状況を修正するかどうか判断させます。これによって、`queries` フォルダをクリーンに保ち、重複コードだらけになるのを防ぐことができます。)
+
+**7. 重複防止Hookの実装とデモ (Implementing and Demoing the Prevention Hook)**
+> So let me show you how this would work in action. First, I'm going to flip back over here. I'm going to delete the brand new `order-alerts-queries.ts` file that was made and the `slack.ts` file that was made as well. Then I'm going to find inside the `hooks` directory the `query-hook` file. So I already put this hook together for us. Right now, it is currently disabled because I got a `process.exit` at the very top. So let's walk through this hook really quickly. First, I'm going to tell this thing that it's only going to review changes to the `src/queries` directory. Then, a little bit lower, I'm going to check and see if the change that was just made was made to the `src/queries` directory. After that, I've then got a long prompt here that is asking Claude to do a review on the change that was just made. And then after that is where I'm launching Claude Code programmatically, specifically these lines right here.
+>
+> (では、実際にどう動くかお見せします。画面を戻して、新しく作られた `order-alerts-queries.ts` と `slack.ts` を削除します。次に `hooks` ディレクトリ内の `query-hook` ファイルを探します。このHookも既に用意してあります。現在は冒頭の `process.exit` によって無効化されています。このHookの中身を簡単に見ていきましょう。まず、`src/queries` ディレクトリへの変更のみをレビューするように伝えます。少し下で、行われた変更が実際に `src/queries` ディレクトリに対するものかチェックします。その後、行われた変更のレビューをClaudeに依頼する長いプロンプトがあります。そしてその後に、プログラム的にClaude Codeを起動している箇所があります。具体的にはこの行です。)
+
+> This is making use of the Claude Code TypeScript SDK. I can give you a lot more information on it in just a little bit. For right now, just understand that this right here is essentially the same as us making use of Claude Code at the terminal. Once Claude Code runs, and I get a response back out of it, I check and see if Claude decides that, yeah, the changes look okay, or maybe we've got a duplicate query. If we do, then we're going to exit early with an exit code of 2. Which is going to give this feedback back to Claude and hopefully tell it that it needs to make a change. So now that I've got this additional hook put together and enabled by removing that `process.exit(0)` at the top, I'm going to again restart Claude Code and then run the same query again. Hopefully, this time it might initially put in that duplicate query, but then our hook right here is going to run and tell it, "Hey, we don't want that duplicate code. You should make use of some already existing query to implement this functionality."
+>
+> (これは Claude Code TypeScript SDK を使用しています。これについては後ほど詳しく説明します。とりあえず今は、これがターミナルでClaude Codeを使うのと本質的に同じことだと思ってください。Claude Codeが実行され、応答が返ってきたら、その変更がOKなのか、それとも重複クエリがあるのかをチェックします。もし重複があれば、終了コード `2` で早期終了します。これによってClaudeにフィードバックが返り、修正が必要だと伝わります。このHookを有効化（`process.exit(0)`を削除）したので、Claude Codeを再起動して同じクエリを再度実行します。今回は、最初は重複クエリを入れるかもしれませんが、Hookが走って「おい、重複はいらないぞ。既存のクエリを使え」と伝えてくれるはずです。)
+
+> Now, Claude Code is once again going to attempt to create a brand new, completely separate query file, not making use of the old query that already existed. When it tries to create that file, however, our hook is going to run. It's going to launch that separate copy of Claude Code, which is going to do some research and find that there is, in fact, an existing query that can be reused. It's going to provide some advice and say, "Hey, you could probably go and update this other existing query to suit your purposes perfectly." We'll see some feedback from Claude, our primary instance that we are interacting with, saying, "Ah, yes, there is this existing query. Let's just modify that existing query rather than attempting to write out a brand new one."
+>
+> (Claude Codeはまた新しいクエリファイルを作ろうとします。しかしファイルを作ろうとした瞬間、Hookが走ります。別のClaude Codeが起動し、調査を行い、再利用できるクエリがあることを発見します。そして「おい、この既存クエリを更新すれば十分だぞ」とアドバイスします。すると私たちが対話しているメインのClaudeから「ああ、確かに既存のクエリがありましたね。新しいものを書くより、修正して使いましょう」という反応が見られるでしょう。)
+
+**8. まとめとトレードオフ (Conclusion and Trade-offs)**
+> Now, the downside to this hook is that it's going to take some additional time and expense to run every single time that I want to edit something inside the `queries` directory. But the upside is that I'm going to end up with a lot less duplicate code inside my queries directory. So it really comes down to a set of trade-offs. The downside is that I'm going to end up with a lot less duplicate code inside my queries directory. So it really comes down to a set of trade-offs for you deciding whether or not you want to implement something like this in your own project. If you do, I would at least recommend doing what I showed you inside of the query hook, so this one right here, and only watching maybe a handful of directories like really important folders inside of your project, just to minimize the amount of extra work that is being done.
+>
+> (このHookの欠点は、`queries` ディレクトリを編集するたびに追加の時間と費用がかかることです。しかし利点は、ディレクトリ内の重複コードを大幅に減らせることです。つまりトレードオフの問題です。自身のプロジェクトでこれを導入するかどうかは、トレードオフの判断になります。もし導入する場合は、今回お見せしたように、プロジェクト内の本当に重要なフォルダなど、少数のディレクトリだけを監視するようにして、余分な処理を最小限に抑えることをお勧めします。)
